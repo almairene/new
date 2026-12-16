@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: aquamind-rainwater-ai
+    runtime: python
+    buildCommand: ""
+    startCommand: python server.py
+    envVars:
+      - key: RAINWATER_HOST
+        value: 0.0.0.0

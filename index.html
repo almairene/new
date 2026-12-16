@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AquaMind AI — Smart Rainwater Harvesting &amp; Storage Optimizer</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28">
+            <path d="M16 3C16 3 7 13.5 7 20a9 9 0 0 0 18 0C25 13.5 16 3 16 3Z" fill="url(#dropGrad)" />
+            <path d="M12.5 21.5c1 2 3.2 2.8 5.2 2" stroke="#06121e" stroke-width="2" stroke-linecap="round" fill="none" />
+            <defs>
+              <linearGradient id="dropGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#38bdf8" />
+                <stop offset="100%" stop-color="#10b981" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <h1>AquaMind <span class="accent">AI</span></h1>
+          <p class="subtitle">Residential Smart Rainwater Harvesting &amp; Dual-Tank MPC Optimizer</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="pill-group" role="group" aria-label="Scenario preset">
+          <button class="pill-btn active" data-scenario="normal">Normal Weather</button>
+          <button class="pill-btn" data-scenario="cloudburst">Cloudburst Alert</button>
+          <button class="pill-btn" data-scenario="drought">Extended Drought</button>
+        </div>
+
+        <select id="climateSelect" class="control-select" aria-label="Climate zone">
+          <option value="temperate" selected>Temperate Urban</option>
+          <option value="monsoon">Tropical Monsoon</option>
+          <option value="semi_arid">Semi-Arid</option>
+        </select>
+
+        <select id="horizonSelect" class="control-select" aria-label="Forecast horizon">
+          <option value="24">24h Horizon</option>
+          <option value="48" selected>48h Horizon</option>
+          <option value="72">72h Horizon</option>
+        </select>
+
+        <button id="retrainBtn" class="btn btn-secondary" title="Retrain Ridge + Boosted Stump ML model">
+          Retrain ML
+        </button>
+        <button id="newSeedBtn" class="btn btn-primary">
+          New Weather Seed
+        </button>
+      </div>
+    </header>
+
+    <div class="main-layout">
+      <!-- Left Configuration Panel -->
+      <aside class="sidebar card">
+        <div class="card-header">
+          <h2>Home &amp; Tank Parameters</h2>
+          <span class="badge badge-info">Dual-Tank</span>
+        </div>
+
+        <div class="param-group">
+          <h3>Catchment &amp; First-Flush</h3>
+          <label class="slider-label">
+            <span>Roof Area <strong id="valRoofArea">160 m²</strong></span>
+            <input type="range" id="roofArea" min="60" max="400" step="10" value="160" />
+          </label>
+          <label class="slider-label">
+            <span>Roof Material (Runoff Coeff)</span>
+            <select id="runoffCoeff" class="control-select full-width">
+              <option value="0.90">Metal / Slate Roof (0.90)</option>
+              <option value="0.85" selected>Clay / Concrete Tile (0.85)</option>
+              <option value="0.75">Asphalt Shingle (0.75)</option>
+              <option value="0.55">Vegetated Green Roof (0.55)</option>
+            </select>
+          </label>
+          <label class="slider-label">
+            <span>First-Flush Diversion <strong id="valFirstFlush">1.2 mm</strong></span>
+            <input type="range" id="firstFlush" min="0" max="3.0" step="0.2" value="1.2" />
+          </label>
+        </div>
+
+        <div class="param-group">
+          <h3>Dual-Tank Storage</h3>
+          <label class="slider-label">
+            <span>Tank A (Potable/Filtered) <strong id="valTankACap">5,000 L</strong></span>
+            <input type="range" id="tankACap" min="1500" max="12000" step="500" value="5000" />
+          </label>
+          <label class="slider-label">
+            <span>Tank B (Utility/Surge) <strong id="valTankBCap">3,000 L</strong></span>
+            <input type="range" id="tankBCap" min="1000" max="10000" step="500" value="3000" />
+          </label>
+          <label class="slider-label">
+            <span>Initial Storage Fill <strong id="valInitFill">70%</strong></span>
+            <input type="range" id="initFill" min="10" max="95" step="5" value="70" />
+          </label>
+          <label class="slider-label">
+            <span>Min Drought Reserve <strong id="valMinReserve">20%</strong></span>
+            <input type="range" id="minReserve" min="10" max="45" step="5" value="20" />
+          </label>
+        </div>
+
+        <div class="param-group">
+          <h3>Household Demand</h3>
+          <label class="slider-label">
+            <span>Residents <strong id="valResidents">4</strong></span>
+            <input type="range" id="residents" min="1" max="10" step="1" value="4" />
+          </label>
+          <label class="slider-label">
+            <span>Garden Area <strong id="valGardenArea">80 m²</strong></span>
+            <input type="range" id="gardenArea" min="0" max="250" step="10" value="80" />
+          </label>
+        </div>
+
+        <div class="origin-weather-box">
+          <h3>Current Sensor Telemetry (t₀)</h3>
+          <div class="telemetry-grid" id="originTelemetry">
+            <div><span>Temp</span><strong id="t0Temp">--</strong></div>
+            <div><span>Humidity</span><strong id="t0Humidity">--</strong></div>
+            <div><span>Pressure</span><strong id="t0Pressure">--</strong></div>
+            <div><span>ΔP (3h)</span><strong id="t0DeltaP">--</strong></div>
+            <div><span>Clouds</span><strong id="t0Clouds">--</strong></div>
+            <div><span>Wind</span><strong id="t0Wind">--</strong></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Workspace -->
+      <main class="workspace">
+        <!-- KPI Summary Row -->
+        <section class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Rainwater Self-Sufficiency</span>
+              <span class="kpi-tag tag-emerald">AI MPC</span>
+            </div>
+            <div class="kpi-value" id="kpiSelfSuff">--%</div>
+            <div class="kpi-sub" id="kpiSelfSuffSub">Baseline: --% • Utilized: -- L</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Storm Overflow Avoided</span>
+              <span class="kpi-tag tag-cyan">Surge Buffer</span>
+            </div>
+            <div class="kpi-value" id="kpiOverflowRed">--%</div>
+            <div class="kpi-sub" id="kpiOverflowSub">AI: -- L vs Baseline: -- L</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Rainwater Value &amp; Mains Saved</span>
+              <span class="kpi-tag tag-amber">Efficiency</span>
+            </div>
+            <div class="kpi-value" id="kpiSavings">$--</div>
+            <div class="kpi-sub" id="kpiSavingsSub">Total inflow: -- L • Pre-releases: --</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">ML Forecaster Validation</span>
+              <span class="kpi-tag tag-purple">Ridge + GBDT</span>
+            </div>
+            <div class="kpi-value" id="kpiModelR2">R² --</div>
+            <div class="kpi-sub" id="kpiModelSub">RMSE: -- mm/h • Storm F1: --</div>
+          </div>
+        </section>
+
+        <!-- Digital Twin + Playback Scrubber -->
+        <section class="card twin-card">
+          <div class="card-header">
+            <div>
+              <h2>Live Dual-Tank Digital Twin &amp; Valve State</h2>
+              <p class="card-desc">Inspect hour-by-hour AI hydraulic routing, first-flush diversion, and pre-storm release decisions.</p>
+            </div>
+            <div class="playback-controls">
+              <button id="playPauseBtn" class="btn btn-primary btn-sm">▶ Play Cycle</button>
+              <span class="hour-badge" id="currentHourBadge">Hour +1 / 48</span>
+            </div>
+          </div>
+
+          <div class="scrubber-row">
+            <input type="range" id="hourScrubber" min="0" max="47" value="0" aria-label="Simulation hour scrubber" />
+          </div>
+
+          <div class="twin-grid">
+            <!-- Animated SVG Hydraulic Schematic -->
+            <div class="schematic-wrap">
+              <svg id="hydraulicSvg" viewBox="0 0 760 300" role="img" aria-label="Dual-tank smart rainwater harvesting schematic">
+                <defs>
+                  <linearGradient id="tankWaterA" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.95" />
+                    <stop offset="100%" stop-color="#0284c7" stop-opacity="0.95" />
+                  </linearGradient>
+                  <linearGradient id="tankWaterB" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#34d399" stop-opacity="0.92" />
+                    <stop offset="100%" stop-color="#059669" stop-opacity="0.95" />
+                  </linearGradient>
+                  <clipPath id="clipTankA">
+                    <rect x="275" y="102" width="120" height="146" rx="8" />
+                  </clipPath>
+                  <clipPath id="clipTankB">
+                    <rect x="495" y="118" width="120" height="130" rx="8" />
+                  </clipPath>
+                </defs>
+
+                <!-- Rain Clouds & Animated Rain -->
+                <g id="svgRainGroup" opacity="0.25">
+                  <path d="M72 44a18 18 0 0 1 33-9 22 22 0 0 1 40 6 15 15 0 0 1 2 30H70a14 14 0 0 1 2-27Z" fill="#64748b" />
+                  <line class="raindrop" x1="82" y1="78" x2="77" y2="96" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" />
+                  <line class="raindrop" x1="106" y1="76" x2="101" y2="94" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" />
+                  <line class="raindrop" x1="130" y1="78" x2="125" y2="96" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" />
+                  <line class="raindrop" x1="152" y1="75" x2="147" y2="93" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" />
+                </g>
+                <text id="svgRainText" x="115" y="25" text-anchor="middle" class="svg-label-strong">0.0 mm/h</text>
+
+                <!-- Smart Home Roof Catchment -->
+                <polygon points="40,145 115,95 190,145" fill="#1e293b" stroke="#475569" stroke-width="2.5" />
+                <rect x="52" y="145" width="126" height="98" fill="#0f172a" stroke="#334155" stroke-width="2" rx="4" />
+                <text x="115" y="192" text-anchor="middle" class="svg-label">Smart Home</text>
+                <text id="svgDemandText" x="115" y="210" text-anchor="middle" class="svg-sub">Demand: -- L/h</text>
+
+                <!-- Catchment Pipe to First Flush & Tank A -->
+                <path id="pipeInflow" d="M190 145 L235 145 L235 118 L275 118" fill="none" stroke="#334155" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+                <!-- First-Flush Diverter Branch -->
+                <path id="pipeFirstFlush" d="M235 145 L235 245" fill="none" stroke="#334155" stroke-width="5" stroke-linecap="round" />
+                <circle id="valveFirstFlush" cx="235" cy="145" r="8" fill="#1e293b" stroke="#64748b" stroke-width="2.5" />
+                <text x="235" y="266" text-anchor="middle" class="svg-sub">First-Flush</text>
+                <text id="svgFFText" x="235" y="280" text-anchor="middle" class="svg-sub">0 L</text>
+
+                <!-- Tank A: Primary Potable/Filtered Cistern -->
+                <rect x="275" y="102" width="120" height="146" rx="8" fill="#0b1523" stroke="#38bdf8" stroke-width="2" />
+                <g clip-path="url(#clipTankA)">
+                  <rect id="svgTankAFill" x="275" y="180" width="120" height="70" fill="url(#tankWaterA)" />
+                </g>
+                <text x="335" y="92" text-anchor="middle" class="svg-label-strong">Tank A (Filtered)</text>
+                <text id="svgTankAText" x="335" y="175" text-anchor="middle" class="svg-tank-val">-- L</text>
+                <text id="svgTankAPct" x="335" y="193" text-anchor="middle" class="svg-sub">--%</text>
+
+                <!-- Cascade Pipe Tank A -> Tank B -->
+                <path id="pipeCascade" d="M395 128 L495 128" fill="none" stroke="#334155" stroke-width="6" stroke-linecap="round" />
+                <text x="445" y="118" text-anchor="middle" class="svg-sub">Cascade</text>
+
+                <!-- Indoor Supply Pipe Tank A -> Home -->
+                <path id="pipeIndoor" d="M275 224 L178 224" fill="none" stroke="#0284c7" stroke-width="4" stroke-dasharray="6 4" />
+
+                <!-- Tank B: Utility & Surge Buffer Tank -->
+                <rect x="495" y="118" width="120" height="130" rx="8" fill="#0b1523" stroke="#10b981" stroke-width="2" />
+                <g clip-path="url(#clipTankB)">
+                  <rect id="svgTankBFill" x="495" y="190" width="120" height="60" fill="url(#tankWaterB)" />
+                </g>
+                <text x="555" y="108" text-anchor="middle" class="svg-label-strong">Tank B (Surge/Garden)</text>
+                <text id="svgTankBText" x="555" y="182" text-anchor="middle" class="svg-tank-val">-- L</text>
+                <text id="svgTankBPct" x="555" y="200" text-anchor="middle" class="svg-sub">--%</text>
+
+                <!-- Pre-Storm Release Valve -> Bioswale -->
+                <path id="pipePreRelease" d="M615 226 L690 226" fill="none" stroke="#334155" stroke-width="6" stroke-linecap="round" />
+                <circle id="valvePreRelease" cx="645" cy="226" r="8" fill="#1e293b" stroke="#64748b" stroke-width="2.5" />
+                <text x="692" y="208" text-anchor="middle" class="svg-sub">Bioswale</text>
+                <text id="svgPreRelText" x="692" y="246" text-anchor="middle" class="svg-sub">0 L/h</text>
+
+                <!-- Overflow Warning Pipe -->
+                <path id="pipeOverflow" d="M615 135 L690 135" fill="none" stroke="#334155" stroke-width="5" stroke-linecap="round" />
+                <text x="692" y="122" text-anchor="middle" class="svg-sub">Overflow</text>
+                <text id="svgOverflowText" x="692" y="154" text-anchor="middle" class="svg-sub">0 L</text>
+              </svg>
+            </div>
+
+            <!-- Selected Hour AI State Card -->
+            <div class="hour-inspector">
+              <div class="inspector-header">
+                <span class="action-pill" id="inspectorAction">HARVEST_NORMAL</span>
+                <span class="storm-pill" id="inspectorStormProb">Storm Risk: --%</span>
+              </div>
+              <p class="inspector-reason" id="inspectorReason">Loading simulation state...</p>
+
+              <div class="inspector-metrics">
+                <div><span>ML Pred Rain</span><strong id="insPredRain">-- mm/h</strong></div>
+                <div><span>Actual Rain</span><strong id="insActRain">-- mm/h</strong></div>
+                <div><span>Roof Inflow</span><strong id="insInflow">-- L/h</strong></div>
+                <div><span>Indoor + Garden</span><strong id="insDemand">-- L/h</strong></div>
+                <div><span>AI Pre-Release</span><strong id="insPreRelease">-- L/h</strong></div>
+                <div><span>Mains Backup</span><strong id="insMains">-- L/h</strong></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Interactive Charts Grid -->
+        <section class="charts-grid">
+          <div class="card chart-card">
+            <div class="card-header">
+              <div>
+                <h2>ML Rainfall &amp; Inflow Forecast (P10–P90 Band)</h2>
+                <p class="card-desc">Hover to inspect predicted vs. actual rainfall and storm risk across the horizon.</p>
+              </div>
+              <div class="legend">
+                <span class="leg-item"><i class="dot dot-band"></i>P10–P90</span>
+                <span class="leg-item"><i class="dot dot-cyan"></i>ML Forecast</span>
+                <span class="leg-item"><i class="dot dot-emerald"></i>Actual Rain</span>
+              </div>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="rainChart" width="640" height="250"></canvas>
+              <div id="rainTooltip" class="chart-tooltip hidden"></div>
+            </div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="card-header">
+              <div>
+                <h2>Dual-Tank Storage: AI MPC vs. Baseline</h2>
+                <p class="card-desc">Proactive pre-storm drawdown prevents uncontrolled overflow during heavy rain.</p>
+              </div>
+              <div class="legend">
+                <span class="leg-item"><i class="dot dot-cyan"></i>AI Total</span>
+                <span class="leg-item"><i class="dot dot-slate"></i>Baseline</span>
+                <span class="leg-item"><i class="dot dot-amber"></i>Pre-Release</span>
+                <span class="leg-item"><i class="dot dot-rose"></i>Base Overflow</span>
+              </div>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="storageChart" width="640" height="250"></canvas>
+              <div id="storageTooltip" class="chart-tooltip hidden"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ML Explainability & AI Decision Log -->
+        <section class="bottom-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>ML Feature Importance</h2>
+                <p class="card-desc">Learned atmospheric precursor weights (Ridge + Boosted Stumps).</p>
+              </div>
+              <span class="badge badge-purple" id="modelSampleBadge">-- samples</span>
+            </div>
+            <div id="featureImportanceList" class="feature-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>AI MPC Decision Timeline</h2>
+                <p class="card-desc">Click any event to jump the Digital Twin to that hour.</p>
+              </div>
+              <select id="logFilterSelect" class="control-select" aria-label="Filter AI decisions">
+                <option value="key">Key Events Only</option>
+                <option value="all">All Hours</option>
+              </select>
+            </div>
+            <div id="decisionLogList" class="decision-log"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
